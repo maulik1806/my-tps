@@ -1117,6 +1117,16 @@
       color: #047857;
     }
 
+    .btn-mini-map {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: var(--primary-dark);
+    }
+
+    body.dark-mode .btn-mini-map {
+      color: #93c5fd;
+    }
+
     .btn-mini-danger {
       background: var(--danger-soft);
       border-color: #fecaca;
@@ -2101,7 +2111,10 @@
           <div class="form-grid">
             <div class="field">
               <label for="businessName">Business Name *</label>
-              <input type="text" id="businessName" class="input" placeholder="e.g., Sunrise Electronics" required />
+              <div style="display:flex;gap:6px;align-items:center;">
+                <input type="text" id="businessName" class="input" placeholder="e.g., Sunrise Electronics" required style="flex:1;min-width:0;" />
+                <button type="button" class="btn-mini btn-mini-map" id="searchMapFormBtn" title="Search business on Google Maps" style="padding:10px 11px;white-space:nowrap;">&#128205; Map</button>
+              </div>
             </div>
             <div class="field">
               <label for="ownerName">Owner Name</label>
@@ -3525,6 +3538,7 @@
               '<div class="note-quick-actions">' +
                 (!n.converted ? '<button type="button" class="btn-mini btn-mini-call" data-convert-note="' + safeId + '">Mark Converted</button>' : '') +
                 (cleanTel ? '<a class="btn-mini btn-mini-call" href="tel:' + escapeHtml(cleanTel) + '">Call</a>' : '') +
+                (n.businessName ? '<a class="btn-mini btn-mini-map" href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(n.businessName) + '" target="_blank" rel="noopener noreferrer">&#128205; Map</a>' : '') +
                 (n.phone ? '<button type="button" class="btn-mini" data-copy-phone="' + escapeHtml(n.phone) + '">Copy #</button>' : '') +
                 '<button type="button" class="btn-mini" data-edit-note="' + safeId + '">Edit</button>' +
                 '<button type="button" class="btn-mini btn-mini-danger" data-delete-note="' + safeId + '">Delete</button>' +
@@ -5332,6 +5346,18 @@
       window.addEventListener('online', function () {
         if (cloudCfg.url) cloudPull(false, true);
       });
+
+      const searchMapFormBtn = document.getElementById('searchMapFormBtn');
+      if (searchMapFormBtn) {
+        searchMapFormBtn.addEventListener('click', function () {
+          const bName = (document.getElementById('businessName').value || '').trim();
+          if (!bName) {
+            showToast('Enter a business name first');
+            return;
+          }
+          window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(bName), '_blank', 'noopener,noreferrer');
+        });
+      }
 
       loadState();
       syncLimitSelects();
