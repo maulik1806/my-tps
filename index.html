@@ -1128,7 +1128,7 @@
     }
     .btn-mini-checkin { background: #ecfeff; border-color: #a5f3fc; color: #0e7490; }
     body.dark-mode .btn-mini-checkin { background: rgba(14, 116, 144, 0.22); border-color: rgba(103, 232, 249, 0.35); color: #67e8f9; }
-    .btn-mini-contact { background: #f5f3ff; border-color: #ddd6fe; color: #6d28d9; }
+    .btn-mini-contact { background: #f5f3ff; border-color: #ddd6fe; color: #6d28d9; } .acct-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; background: var(--bg-subtle, rgba(148, 163, 184, 0.12)); padding: 4px; border-radius: 11px; } .acct-tab-btn { border: none; background: transparent; color: var(--muted); font-weight: 700; font-size: 0.84rem; padding: 8px 10px; border-radius: 8px; cursor: pointer; } .acct-tab-btn.active { background: var(--surface); color: var(--primary-dark); box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); } body.dark-mode .acct-tab-btn.active { color: #93c5fd; } .acct-error { display: none; margin-top: 8px; padding: 8px 10px; border-radius: 9px; background: var(--danger-soft); border: 1px solid #fecaca; color: var(--danger); font-size: 0.8rem; font-weight: 600; } .acct-current-box { padding: 10px 12px; border-radius: 11px; background: var(--primary-soft); border: 1px solid var(--primary-border); margin-bottom: 12px; display: none; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.84rem; }
     body.dark-mode .btn-mini-contact { background: rgba(109, 40, 217, 0.22); border-color: rgba(196, 181, 253, 0.35); color: #c4b5fd; }
     .gps-pin-status { display: none; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.76rem; color: #047857; background: var(--emerald-soft); border: 1px solid var(--emerald-border); border-radius: 8px; padding: 4px 8px; }
     body.dark-mode .gps-pin-status { color: #6ee7b7; }
@@ -1919,7 +1919,7 @@
         </div>
       </div>
       <div class="header-actions">
-        <button type="button" class="btn-header" id="lockAppBtn" style="display: none;" title="Lock MY TMC" aria-label="Lock MY TMC">
+        <button type="button" class="btn-header" id="accountBtn" title="Switch Account or Log Out" aria-label="Account">&#128100; <span id="activeUserLabel">Account</span></button> <button type="button" class="btn-header" id="lockAppBtn" style="display: none;" title="Lock MY TMC" aria-label="Lock MY TMC">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
         </button>
         <button type="button" class="btn-header" id="mobilePreviewBtn" title="Switch between Mobile and Desktop view" aria-label="Switch Mobile or Desktop view">
@@ -2469,7 +2469,7 @@
     </button>
   </nav>
 
-  <!-- Confirmation Modal -->
+  <!-- Account Login / Switch Modal --> <div class="modal-backdrop" id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle"> <div class="modal-box" style="max-width:390px;"> <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;"> <h3 class="modal-title" id="accountModalTitle" style="margin:0;">MY TMC Account</h3> <button type="button" class="btn-mini" id="closeAccountModalBtn" style="display:none;">Close</button> </div> <p class="modal-body" style="margin-bottom:12px;">Each account has its own private cloud workspace so data never mixes between users.</p> <div id="acctCurrentBox" class="acct-current-box"> <div>Signed in as <strong id="acctCurrentName"></strong></div> <button type="button" class="btn-mini btn-mini-danger" id="acctLogoutBtn">Log Out</button> </div> <div class="acct-tabs"> <button type="button" class="acct-tab-btn active" id="acctTabLogin">Log In</button> <button type="button" class="acct-tab-btn" id="acctTabCreate">Create Account</button> </div> <form id="accountAuthForm"> <div class="field" style="margin-bottom:10px;"><label for="acctUsernameInput">Username (e.g., maulik, rahul)</label><input type="text" id="acctUsernameInput" class="input" placeholder="Enter username" autocomplete="username" required /></div> <div class="field" style="margin-bottom:10px;"><label for="acctPinInput">4-Digit PIN</label><input type="password" id="acctPinInput" class="input" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="4-digit PIN (e.g., 1234)" autocomplete="current-password" required /></div> <div id="acctAuthError" class="acct-error"></div> <div class="modal-actions" style="margin-top:12px;"><button type="submit" class="btn-primary" id="acctSubmitBtn" style="width:100%;">Log In</button></div> </form> </div> </div> <!-- Confirmation Modal -->
   <div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-box">
       <h3 class="modal-title" id="modalTitle">Confirm Action</h3>
@@ -2541,7 +2541,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = 'field_sales_crm_v1';
+      const BASE_STORAGE_KEY = 'field_sales_crm_v1'; const ACCOUNT_KEY = 'my_tps_active_account_v1'; let STORAGE_KEY = BASE_STORAGE_KEY; let activeAccount = null;
       const MAX_LIMITS = { intro: 100, pres: 100, conv: 20 };
       const ALLOWED_LIMITS = {
         intro: [25, 50, 75, 100],
@@ -2559,7 +2559,7 @@
         dailyLog: {},
         dailyFinances: {},
         dailyTicks: {},
-        updatedAt: 0
+        accountPinHash: '', updatedAt: 0
       };
       let activeTrackerDate = '';
       const CLOUD_CFG_KEY = 'my_tps_cloud_cfg_v1';
@@ -2686,7 +2686,7 @@
             state.dailyTicks[today] = { intro: li, pres: lp, conv: lc };
           }
         }
-      state.updatedAt = Number(parsed.updatedAt) || 0;
+      if (parsed.accountPinHash) state.accountPinHash = String(parsed.accountPinHash); state.updatedAt = Number(parsed.updatedAt) || 0;
         bindActiveTrackerDate(activeTrackerDate || today);
         return true;
       }
@@ -5548,50 +5548,7 @@
         });
       }
 
-    loadState();
-      syncLimitSelects();
-      renderAllViews();
-      initAiWelcome();
-      updatePinUi();
-      updateCloudUi(cloudCfg.url ? 'connected' : 'disconnected');
-      openPinLock();
-
-      // Recover from IndexedDB if localStorage was cleared, then auto-sync from Firebase
-      (function () {
-        const hadLocal = hasAnyUserData(state);
-        const hadCloudCfg = Boolean(cloudCfg.url);
-        const tasks = [];
-        if (!hadCloudCfg) {
-          tasks.push(idbLoad(CLOUD_CFG_KEY).then(function (rawCfg) {
-            if (rawCfg) {
-              const p = JSON.parse(rawCfg);
-              if (p && p.url) {
-                cloudCfg = Object.assign(cloudCfg, p);
-                saveCloudConfig();
-                updateCloudUi('connected');
-              }
-            }
-          }).catch(function () {}));
-        }
-        if (!hadLocal) {
-          tasks.push(idbLoad(STORAGE_KEY).then(function (rawState) {
-            if (rawState) {
-              const p = JSON.parse(rawState);
-              if (hasAnyUserData(p)) {
-                applyStateObject(p);
-                persistLocalOnly();
-                syncLimitSelects();
-                renderAllViews();
-              }
-            }
-          }).catch(function () {}));
-        }
-        Promise.all(tasks).then(function () {
-          if (cloudCfg.url) {
-            cloudPull(false, true);
-          }
-        });
-      })();
+    let acctAuthMode = 'login'; function normalizeUsername(raw) { return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, ''); } function resolveAccountPaths(rawUsername) { const u = normalizeUsername(rawUsername); if (!u) return null; if (u === 'maulik' || u === 'maulik-my-tps') { return { username: 'maulik', syncCode: 'maulik-my-tps', storageKey: BASE_STORAGE_KEY }; } return { username: u, syncCode: 'user_' + u, storageKey: BASE_STORAGE_KEY + '__' + u }; } function hashAccountPin(username, pin) { const s = String(username || '') + ':' + String(pin || '') + ':my_tps_v1'; let h1 = 0xdeadbeef ^ s.length; let h2 = 0x41c6ce57 ^ s.length; for (let i = 0; i < s.length; i++) { const ch = s.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0'); } function buildAccountEndpoint(syncCode) { const rawUrl = (cloudCfg && cloudCfg.url) ? cloudCfg.url : 'https://my-tps-crm-default-rtdb.firebaseio.com'; let base = String(rawUrl).trim().replace(/\/+$/, '').replace(/\.json$/i, ''); if (!/^https?:\/\//i.test(base)) base = 'https://' + base; const safeCode = String(syncCode || '').replace(/[^a-zA-Z0-9_-]/g, '_'); let ep = base + '/my_tps_data/' + safeCode + '.json'; if (cloudCfg && cloudCfg.authToken) ep += '?auth=' + encodeURIComponent(cloudCfg.authToken); return ep; } function resetInMemoryStateBlank() { state = { contacts: [], todos: [], notes: [], habits: [], dailyTicks: {}, accountPinHash: '', updatedAt: 0 }; if (typeof loadState === 'function') { try { applyStateObject({}); } catch (e) {} } } function updateAccountUi() { const lbl = document.getElementById('activeUserLabel'); const curBox = document.getElementById('acctCurrentBox'); const curName = document.getElementById('acctCurrentName'); const closeBtn = document.getElementById('closeAccountModalBtn'); if (lbl) lbl.textContent = activeAccount ? activeAccount.username : 'Account'; if (curBox) curBox.style.display = activeAccount ? 'flex' : 'none'; if (curName) curName.textContent = activeAccount ? activeAccount.username : ''; if (closeBtn) closeBtn.style.display = activeAccount ? 'inline-flex' : 'none'; } function setAcctAuthMode(mode) { acctAuthMode = mode === 'create' ? 'create' : 'login'; const tLogin = document.getElementById('acctTabLogin'); const tCreate = document.getElementById('acctTabCreate'); const btn = document.getElementById('acctSubmitBtn'); if (tLogin) tLogin.classList.toggle('active', acctAuthMode === 'login'); if (tCreate) tCreate.classList.toggle('active', acctAuthMode === 'create'); if (btn) btn.textContent = acctAuthMode === 'create' ? 'Create Account' : 'Log In'; showAcctError(''); } function showAcctError(msg) { const el = document.getElementById('acctAuthError'); if (!el) return; if (msg) { el.textContent = msg; el.style.display = 'block'; } else { el.textContent = ''; el.style.display = 'none'; } } function openAccountModal(mode) { const modal = document.getElementById('accountModal'); if (!modal) return; updateAccountUi(); setAcctAuthMode(mode || 'login'); modal.classList.add('open'); modal.style.display = 'flex'; const inp = document.getElementById('acctUsernameInput'); if (inp) setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60); } function closeAccountModal() { if (!activeAccount) return; const modal = document.getElementById('accountModal'); if (!modal) return; modal.classList.remove('open'); modal.style.display = 'none'; } function activateAccountSession(rawUsername, opts) { const paths = resolveAccountPaths(rawUsername); if (!paths) return null; opts = opts || {}; activeAccount = paths; STORAGE_KEY = paths.storageKey; if (!cloudCfg.url) cloudCfg.url = 'https://my-tps-crm-default-rtdb.firebaseio.com'; cloudCfg.syncCode = paths.syncCode; try { localStorage.setItem(ACCOUNT_KEY, paths.username); } catch (e) {} try { saveCloudConfig(); } catch (e) {} if (opts.remoteData && typeof opts.remoteData === 'object') { resetInMemoryStateBlank(); applyStateObject(opts.remoteData); if (opts.pinHash) state.accountPinHash = opts.pinHash; persistLocalOnly(); } else if (opts.isNew) { resetInMemoryStateBlank(); state.accountPinHash = opts.pinHash || ''; state.updatedAt = Date.now(); persistLocalOnly(); } else { resetInMemoryStateBlank(); loadState(); if (opts.pinHash && !state.accountPinHash) { state.accountPinHash = opts.pinHash; persistLocalOnly(); } } updateAccountUi(); syncLimitSelects(); renderAllViews(); initAIWelcome(); updatePinUi(); updateCloudUi(cloudCfg.url ? 'connected' : 'disconnected'); closeAccountModal(); if (opts.pushNow && cloudCfg.url) { if (typeof cloudPush === 'function') cloudPush(false); } else if (!opts.skipPull && cloudCfg.url) { cloudPull(false, true); } if (!opts.skipPinLock) openPinLock(); return paths; } function initAccountListeners() { const acctBtn = document.getElementById('accountBtn'); const closeBtn = document.getElementById('closeAccountModalBtn'); const tLogin = document.getElementById('acctTabLogin'); const tCreate = document.getElementById('acctTabCreate'); const logoutBtn = document.getElementById('acctLogoutBtn'); const form = document.getElementById('accountAuthForm'); if (acctBtn) acctBtn.addEventListener('click', function () { openAccountModal('login'); }); if (closeBtn) closeBtn.addEventListener('click', closeAccountModal); if (tLogin) tLogin.addEventListener('click', function () { setAcctAuthMode('login'); }); if (tCreate) tCreate.addEventListener('click', function () { setAcctAuthMode('create'); }); if (logoutBtn) logoutBtn.addEventListener('click', function () { activeAccount = null; STORAGE_KEY = BASE_STORAGE_KEY; try { localStorage.removeItem(ACCOUNT_KEY); } catch (e) {} resetInMemoryStateBlank(); updateAccountUi(); renderAllViews(); openAccountModal('login'); }); if (form) form.addEventListener('submit', function (ev) { ev.preventDefault(); showAcctError(''); const uRaw = (document.getElementById('acctUsernameInput') || {}).value || ''; const pin = String((document.getElementById('acctPinInput') || {}).value || '').trim(); const paths = resolveAccountPaths(uRaw); if (!paths || paths.username.length < 2) { showAcctError('Please enter a valid username (at least 2 letters/numbers).'); return; } if (!/^[0-9]{4}$/.test(pin)) { showAcctError('PIN must be exactly 4 digits.'); return; } const submitBtn = document.getElementById('acctSubmitBtn'); if (submitBtn) submitBtn.disabled = true; const pinHash = hashAccountPin(paths.username, pin); const ep = buildAccountEndpoint(paths.syncCode); fetch(ep).then(function (r) { if (!r.ok) throw new Error('Network error (' + r.status + ')'); return r.json(); }).then(function (remoteData) { if (acctAuthMode === 'create') { if (remoteData && typeof remoteData === 'object' && (remoteData.accountPinHash || hasAnyUserData(remoteData))) { showAcctError('Username "' + paths.username + '" already exists. Switch to Log In.'); return; } activateAccountSession(paths.username, { isNew: true, pinHash: pinHash, pushNow: true, skipPull: true }); } else { if (remoteData && typeof remoteData === 'object' && remoteData.accountPinHash) { if (remoteData.accountPinHash !== pinHash) { showAcctError('Incorrect 4-digit PIN for "' + paths.username + '".'); return; } activateAccountSession(paths.username, { remoteData: remoteData, pinHash: pinHash, skipPull: true }); } else if (remoteData && typeof remoteData === 'object' && hasAnyUserData(remoteData)) { activateAccountSession(paths.username, { remoteData: remoteData, pinHash: pinHash, pushNow: true, skipPull: true }); } else { let localRaw = null; try { localRaw = localStorage.getItem(paths.storageKey); } catch (e) {} if (localRaw) { const lp = JSON.parse(localRaw); if (lp && lp.accountPinHash && lp.accountPinHash !== pinHash) { showAcctError('Incorrect 4-digit PIN for "' + paths.username + '".'); return; } activateAccountSession(paths.username, { pinHash: pinHash, skipPull: true }); } else { showAcctError('Account "' + paths.username + '" not found. Switch to Create Account.'); } } } }).catch(function (err) { showAcctError('Could not reach cloud workspace: ' + (err && err.message ? err.message : 'Network error')); }).finally(function () { if (submitBtn) submitBtn.disabled = false; }); }); } function restoreOrPromptAccount() { initAccountListeners(); let savedUser = ''; try { savedUser = normalizeUsername(localStorage.getItem(ACCOUNT_KEY) || ''); } catch (e) {} if (savedUser) { activateAccountSession(savedUser, {}); return; } let hasLegacyLocal = false; try { const rawLegacy = localStorage.getItem(BASE_STORAGE_KEY); if (rawLegacy) { hasLegacyLocal = hasAnyUserData(JSON.parse(rawLegacy)); } } catch (e) {} if (hasLegacyLocal) { activateAccountSession('maulik', {}); return; } activeAccount = null; STORAGE_KEY = BASE_STORAGE_KEY; resetInMemoryStateBlank(); updateAccountUi(); syncLimitSelects(); renderAllViews(); initAIWelcome(); updatePinUi(); updateCloudUi('disconnected'); openAccountModal('login'); } restoreOrPromptAccount();
     })();
   </script>
 
