@@ -1161,6 +1161,13 @@
     .gbp-neg-item.warn { border-left-color: #d97706; background: rgba(245, 158, 11, 0.11); }
     .gbp-pitch-box { padding: 11px 12px; border-radius: 10px; background: var(--primary-soft); border: 1px solid var(--primary-border); font-size: 0.82rem; line-height: 1.45; margin-bottom: 12px; }
     .gbp-saved-item { padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
+    .gbp-auto-bar { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+    .gbp-auto-btn { flex: 1; min-width: 170px; background: linear-gradient(135deg, #1d4ed8, #0f766e); color: #ffffff; border: none; border-radius: 11px; padding: 11px 14px; font-size: 0.88rem; font-weight: 700; cursor: pointer; }
+.gbp-auto-btn:disabled { opacity: 0.65; cursor: wait; }
+        .gbp-auto-banner { display: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 0.8rem; line-height: 1.45; border: 1px solid var(--emerald-border); background: var(--emerald-soft); color: var(--text); }
+    .gbp-auto-banner.error { border-color: #fecaca; background: var(--danger-soft); color: var(--danger); }
+    .gbp-engine-settings { margin-top: 10px; padding: 11px 12px; border-radius: 11px; border: 1px dashed var(--border-strong); background: var(--bg-subtle, rgba(148, 163, 184, 0.06)); display: none; }
+    .gbp-engine-settings.open { display: block; }
     .btn-mini-danger {
       background: var(--danger-soft);
       border-color: #fecaca;
@@ -2387,6 +2394,22 @@
           <div class="field"><label for="gbpBizName">Business Name *</label><input type="text" id="gbpBizName" class="input" placeholder="e.g., Sunrise Electronics" /></div>
           <div class="field"><label for="gbpCategory">Business Field / Category *</label><input type="text" id="gbpCategory" class="input" placeholder="e.g., Dental Clinic, Salon, Cafe" /></div>
           <div class="field field-full"><label for="gbpArea">Area / Locality *</label><input type="text" id="gbpArea" class="input" placeholder="e.g., Gachibowli, Hyderabad" /></div>
+        </div>
+      <div class="gbp-auto-bar">
+          <button type="button" class="gbp-auto-btn" id="gbpAutoAuditBtn">&#9889; Auto-Audit Now (SerpAPI)</button>
+          <button type="button" class="btn-secondary" id="gbpToggleSettingsBtn" style="padding:10px 12px;font-size:0.8rem;">&#9881;&#65039; Worker Setup</button>
+        </div>
+        <div id="gbpAutoBanner" class="gbp-auto-banner"></div>
+        <div id="gbpEngineSettings" class="gbp-engine-settings">
+          <div style="font-size:0.8rem;font-weight:700;margin-bottom:8px;">Automatic GBP Audit Engine (Cloudflare Worker + SerpAPI)</div>
+          <div class="form-grid">
+            <div class="field field-full"><label for="gbpWorkerUrl">Cloudflare Worker URL *</label><input type="url" id="gbpWorkerUrl" class="input" placeholder="Paste your Cloudflare Worker URL" /></div>
+            <div class="field field-full"><label for="gbpSerpKey">SerpAPI Key (Optional if saved as SERPAPI_KEY secret in Cloudflare)</label><input type="password" id="gbpSerpKey" class="input" placeholder="Paste SerpAPI key (stored only on your device)" /></div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-mini btn-mini-call" id="gbpSaveEngineBtn">Save Worker Config</button>
+            <button type="button" class="btn-mini" id="gbpCloseSettingsBtn">Hide</button>
+          </div>
         </div>
         <div class="gbp-quick-links">
           <button type="button" class="gbp-link-btn" id="gbpOpenProfileBtn">&#128269; Open Google Profile</button>
@@ -5815,6 +5838,85 @@
       var b2 = document.getElementById('gbpOpen360Btn'); if (b2) b2.addEventListener('click', function () { openQuery(getQ() || 'business', true); });
       var b3 = document.getElementById('gbpOpenReviewsBtn'); if (b3) b3.addEventListener('click', function () { openQuery((getQ() || 'business') + ' reviews', false); });
       var b4 = document.getElementById('gbpOpenRankBtn'); if (b4) b4.addEventListener('click', function () { var cat = (document.getElementById('gbpCategory').value || '').trim(); var area = (document.getElementById('gbpArea').value || '').trim(); openQuery((cat + ' in ' + area).trim() || getQ(), true); });
+      const GBP_WORKER_KEY = 'my_tps_gbp_worker_cfg_v1';
+        let gbpWorkerCfg = { workerUrl: '', apiKey: '' };
+        try {
+          const savedW = JSON.parse(localStorage.getItem(GBP_WORKER_KEY) || 'null');
+          if (savedW && typeof savedW === 'object') {
+            gbpWorkerCfg.workerUrl = String(savedW.workerUrl || '').trim();
+            gbpWorkerCfg.apiKey = String(savedW.apiKey || '').trim();
+          }
+        } catch (_) {}
+        const wUrlEl = document.getElementById('gbpWorkerUrl');
+        const wKeyEl = document.getElementById('gbpSerpKey');
+        if (wUrlEl) wUrlEl.value = gbpWorkerCfg.workerUrl;
+        if (wKeyEl) wKeyEl.value = gbpWorkerCfg.apiKey;
+        const settingsBox = document.getElementById('gbpEngineSettings');
+        const autoBanner = document.getElementById('gbpAutoBanner');
+        const autoBtn = document.getElementById('gbpAutoAuditBtn');
+
+        document.getElementById('gbpToggleSettingsBtn').addEventListener('click', function () { if (settingsBox) settingsBox.classList.toggle('open'); });
+        document.getElementById('gbpCloseSettingsBtn').addEventListener('click', function () { if (settingsBox) settingsBox.classList.remove('open'); });
+        document.getElementById('gbpSaveEngineBtn').addEventListener('click', function () {
+          gbpWorkerCfg.workerUrl = (wUrlEl.value || '').trim().replace(/\/+$/, '');
+          gbpWorkerCfg.apiKey = (wKeyEl.value || '').trim();
+          try { localStorage.setItem(GBP_WORKER_KEY, JSON.stringify(gbpWorkerCfg)); } catch (_) {}
+          if (settingsBox) settingsBox.classList.remove('open');
+          showToast('Auto-Audit Worker settings saved');
+        });
+              autoBtn.addEventListener('click', function () {
+          const biz = (document.getElementById('gbpBizName').value || '').trim();
+          const cat = (document.getElementById('gbpCategory').value || '').trim();
+          const area = (document.getElementById('gbpArea').value || '').trim();
+          if (!biz) { showToast('Enter a business name first'); return; }
+          const workerUrl = (wUrlEl.value || gbpWorkerCfg.workerUrl || '').trim().replace(/\/+$/, '');
+          const apiKey = (wKeyEl.value || gbpWorkerCfg.apiKey || '').trim();
+          if (!workerUrl) {
+            if (settingsBox) settingsBox.classList.add('open');
+            showToast('Paste your Cloudflare Worker URL in Worker Setup first');
+            return;
+          }
+          autoBtn.disabled = true;
+          autoBtn.textContent = 'Scanning Google Profile...';
+          if (autoBanner) { autoBanner.className = 'gbp-auto-banner'; autoBanner.style.display = 'block'; autoBanner.textContent = 'Fetching live Google Maps ranking, reviews, owner replies, and 360° photo data...'; }
+          fetch(workerUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ business: biz, category: cat, area: area, apiKey: apiKey }) })
+          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+          .then(function (out) {
+            autoBtn.disabled = false;
+            autoBtn.innerHTML = '&#9889; Auto-Audit Now (SerpAPI)';
+            if (!out.ok || !out.data || out.data.error) {
+              const msg = (out.data && out.data.error) ? out.data.error : 'Auto-audit request failed';
+              if (autoBanner) { autoBanner.className = 'gbp-auto-banner error'; autoBanner.style.display = 'block'; autoBanner.textContent = msg; }
+              showToast(msg);
+              return;
+            }
+            const d = out.data;
+            if (d.rankBucket) document.getElementById('gbpRank').value = d.rankBucket;
+            if (d.streetView) document.getElementById('gbpStreetView').value = d.streetView;
+            if (d.rating != null) document.getElementById('gbpRating').value = d.rating;
+            if (d.reviewCount != null) document.getElementById('gbpReviewCount').value = d.reviewCount;
+            document.getElementById('gbpSeoDesc').checked = Boolean(d.seoDesc);
+            document.getElementById('gbpSeoCats').checked = Boolean(d.seoCats);
+            document.getElementById('gbpSeoPosts').checked = Boolean(d.seoPosts);
+            document.getElementById('gbpSeoPhotos').checked = Boolean(d.seoPhotos);
+            document.getElementById('gbpSeoQa').checked = Boolean(d.seoQa);
+            if (d.replyStatus) document.getElementById('gbpReplyStatus').value = d.replyStatus;
+            document.getElementById('gbpSampleReplies').value = (Array.isArray(d.ownerReplies) && d.ownerReplies.length > 0) ? d.ownerReplies.join('\n') : '';
+            renderGbpAuditPreview();
+            const rankStr = d.rankPosition ? ('Rank #' + d.rankPosition) : 'Not in Top 20';
+            const compStr = Array.isArray(d.topCompetitors) && d.topCompetitors.length ? (' | Top 3: ' + d.topCompetitors.join(', ')) : '';
+            const repStr = d.totalSampledReviews ? (' | Replies: ' + d.ownerReplies.length + '/' + d.totalSampledReviews + ' (' + d.replyRatePct + '%)') : '';
+            if (autoBanner) { autoBanner.className = 'gbp-auto-banner'; autoBanner.style.display = 'block'; autoBanner.textContent = 'Auto-Audited: ' + (d.matchedTitle || biz) + ' — ' + rankStr + repStr + compStr; }
+            showToast('Automatic GBP Audit complete!');
+          })
+          .catch(function (err) {
+            autoBtn.disabled = false;
+            autoBtn.innerHTML = '&#9889; Auto-Audit Now (SerpAPI)';
+            const msg = 'Could not reach Cloudflare Worker: ' + (err && err.message ? err.message : 'Network error');
+            if (autoBanner) { autoBanner.className = 'gbp-auto-banner error'; autoBanner.style.display = 'block'; autoBanner.textContent = msg; }
+            showToast('Worker connection failed');
+          });
+        });
       var analyzeBtn = document.getElementById('gbpAnalyzeRepliesBtn'); if (analyzeBtn) analyzeBtn.addEventListener('click', function () { renderGbpAuditPreview(); showToast('Replies analyzed'); });
       ['gbpBizName', 'gbpCategory', 'gbpArea', 'gbpRank', 'gbpStreetView', 'gbpRating', 'gbpReviewCount', 'gbpSeoDesc', 'gbpSeoCats', 'gbpSeoPosts', 'gbpSeoPhotos', 'gbpSeoQa', 'gbpReplyStatus', 'gbpSampleReplies'].forEach(function (id) {
         var el = document.getElementById(id);
