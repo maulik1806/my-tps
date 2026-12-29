@@ -1126,7 +1126,19 @@
     body.dark-mode .btn-mini-map {
       color: #93c5fd;
     }
-
+    .btn-mini-checkin { background: #ecfeff; border-color: #a5f3fc; color: #0e7490; }
+    body.dark-mode .btn-mini-checkin { background: rgba(14, 116, 144, 0.22); border-color: rgba(103, 232, 249, 0.35); color: #67e8f9; }
+    .gps-pin-status { display: none; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.76rem; color: #047857; background: var(--emerald-soft); border: 1px solid var(--emerald-border); border-radius: 8px; padding: 4px 8px; }
+    body.dark-mode .gps-pin-status { color: #6ee7b7; }
+    .gps-pin-clear { background: none; border: none; color: inherit; cursor: pointer; font-weight: 700; padding: 0 4px; margin-left: auto; }
+    .visit-badge-btn { display: inline-flex; align-items: center; gap: 4px; background: #ecfeff; border: 1px solid #a5f3fc; color: #0e7490; border-radius: 999px; padding: 2px 8px; font-size: 0.72rem; font-weight: 700; cursor: pointer; }
+    body.dark-mode .visit-badge-btn { background: rgba(14, 116, 144, 0.22); border-color: rgba(103, 232, 249, 0.35); color: #67e8f9; }
+    .gps-chip { display: inline-flex; align-items: center; gap: 3px; background: var(--emerald-soft); border: 1px solid var(--emerald-border); color: #047857; border-radius: 999px; padding: 2px 8px; font-size: 0.72rem; font-weight: 700; }
+    body.dark-mode .gps-chip { color: #6ee7b7; }
+    .checkin-log { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--bg-subtle, rgba(148, 163, 184, 0.08)); border: 1px dashed var(--border-strong); font-size: 0.76rem; display: none; }
+    .checkin-log.open { display: block; }
+    .checkin-log-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--border); }
+    .checkin-log-item:last-child { border-bottom: none; }
     .btn-mini-danger {
       background: var(--danger-soft);
       border-color: #fecaca;
@@ -2108,12 +2120,19 @@
         </h2>
         <form id="noteForm">
           <input type="hidden" id="editingNoteId" value="" />
+          <input type="hidden" id="noteLat" value="" />
+          <input type="hidden" id="noteLng" value="" />
           <div class="form-grid">
             <div class="field">
               <label for="businessName">Business Name *</label>
               <div style="display:flex;gap:6px;align-items:center;">
                 <input type="text" id="businessName" class="input" placeholder="e.g., Sunrise Electronics" required style="flex:1;min-width:0;" />
                 <button type="button" class="btn-mini btn-mini-map" id="searchMapFormBtn" title="Search business on Google Maps" style="padding:10px 11px;white-space:nowrap;">&#128205; Map</button>
+                     <button type="button" class="btn-mini btn-mini-checkin" id="pinGpsFormBtn" title="Capture current GPS location" style="padding:10px 10px;white-space:nowrap;">&#127919; GPS</button>
+         </div>
+              <div class="gps-pin-status" id="gpsPinStatus">
+                <span id="gpsPinStatusText"></span>
+                <button type="button" class="gps-pin-clear" id="clearGpsPinBtn" title="Remove GPS pin">&times;</button>
               </div>
             </div>
             <div class="field">
@@ -2941,6 +2960,78 @@
         return y + '-' + m + '-' + day;
       }
 
+      function formatIstDateTime(isoStr) {
+        const ms = isoStr ? Date.parse(isoStr) : Date.now();
+        const ist = new Date((isNaN(ms) ? Date.now() : ms) + 330 * 60000);
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const d = ist.getUTCDate();
+        const mon = months[ist.getUTCMonth()];
+        let h = ist.getUTCHours();
+        const min = String(ist.getUTCMinutes()).padStart(2, '0');
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return d + ' ' + mon + ', ' + h + ':' + min + ' ' + ampm + ' IST';
+      }
+
+      function updateFormGpsUi(lat, lng) {
+        const latEl = document.getElementById('noteLat');
+        const lngEl = document.getElementById('noteLng');
+        const box = document.getElementById('gpsPinStatus');
+        const txt = document.getElementById('gpsPinStatusText');
+        if (!latEl || !lngEl || !box || !txt) return;
+        const hasCoords = lat !== '' && lng !== '' && lat != null && lng != null && !isNaN(Number(lat)) && !isNaN(Number(lng));
+        if (hasCoords) {
+          const la = Number(lat).toFixed(5);
+          const lo = Number(lng).toFixed(5);
+          latEl.value = la;
+          lngEl.value = lo;
+          txt.textContent = 'GPS Pinned: ' + la + ', ' + lo;
+          box.style.display = 'flex';
+        } else {
+          latEl.value = '';
+          lngEl.value = '';
+          txt.textContent = '';
+          box.style.display = 'none';
+        }
+      }
+
+      function captureCurrentGps(onSuccess, onFail) {
+        if (!navigator.geolocation) { if (onFail) onFail('GPS not supported on this browser'); return; }
+        navigator.geolocation.getCurrentPosition(
+          function (pos) { onSuccess(Number(pos.coords.latitude.toFixed(6)), Number(pos.coords.longitude.toFixed(6))); },
+          function (err) { if (onFail) onFail(err && err.code === 1 ? 'Location permission denied' : 'Unable to fetch GPS signal'); },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+        );
+      }
+
+      function buildLeadMapUrl(note) {
+        if (note && note.lat != null && note.lng != null && !isNaN(Number(note.lat)) && !isNaN(Number(note.lng))) {
+          return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(note.lat + ',' + note.lng);
+        }
+        return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(note.businessName || '');
+      }
+
+      function recordLeadCheckIn(noteId, btnEl) {
+        const note = state.notes.find(function (n) { return n.id === noteId; });
+        if (!note) return;
+        if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Checking in...'; }
+        const finalize = function (lat, lng, gpsNote) {
+          const nowIso = new Date().toISOString();
+          const entry = { at: nowIso, istLabel: formatIstDateTime(nowIso), lat: lat != null ? lat : null, lng: lng != null ? lng : null };
+          if (!Array.isArray(note.checkIns)) note.checkIns = [];
+          note.checkIns.unshift(entry);
+          if (lat != null && lng != null) { note.lat = lat; note.lng = lng; }
+          note.updatedAt = nowIso;
+          saveState();
+          renderNotes();
+          renderDailyReport();
+          showToast(gpsNote ? ('Checked in (' + gpsNote + ')') : 'Checked in & GPS pinned!');
+        };
+        captureCurrentGps(
+          function (lat, lng) { finalize(lat, lng, ''); },
+          function () { finalize(null, null, 'time saved, no GPS'); }
+        );
+      }
       function formatNoteDate(dateStr) {
         if (!dateStr) return '';
         const parts = String(dateStr).split('-');
@@ -3527,7 +3618,19 @@
               (n.phone ? '<span class="note-meta-item"><strong>Phone:</strong> ' + escapeHtml(n.phone) + '</span>' : '') +
               (n.timeSlot ? '<span class="note-meta-item"><strong>Time Slot:</strong> ' + escapeHtml(n.timeSlot) + '</span>' : '') +
               (!chosenDate && dateLabel ? '<span class="note-meta-item">Added ' + escapeHtml(dateLabel) + '</span>' : '') +
-            '</div>' +
+                   (n.lat != null && n.lng != null ? '<span class="gps-chip">&#127919; GPS Pinned</span>' : '') +
+              (Array.isArray(n.checkIns) && n.checkIns.length > 0 ? '<button type="button" class="visit-badge-btn" data-toggle-checkins="' + safeId + '">&#9989; Visited ' + n.checkIns.length + 'x &bull; ' + escapeHtml(n.checkIns[0].istLabel || formatIstDateTime(n.checkIns[0].at)) + '</button>' : '') +
+       '</div>' +
+            (Array.isArray(n.checkIns) && n.checkIns.length > 0
+              ? '<div class="checkin-log" id="checkin-log-' + safeId + '">' +
+                  n.checkIns.slice(0, 8).map(function (c, idx) {
+                    const cUrl = (c.lat != null && c.lng != null)
+                      ? '<a href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(c.lat + ',' + c.lng) + '" target="_blank" rel="noopener noreferrer" style="color:var(--primary-dark);font-weight:600;text-decoration:none;">&#128205; Pin</a>'
+                      : '<span style="opacity:0.65;">No GPS</span>';
+                    return '<div class="checkin-log-item"><span>#' + (n.checkIns.length - idx) + ' &mdash; ' + escapeHtml(c.istLabel || formatIstDateTime(c.at)) + '</span>' + cUrl + '</div>';
+                  }).join('') +
+                '</div>'
+              : '') +
             (n.extraNotes ? '<div class="note-remarks">' + escapeHtml(n.extraNotes) + '</div>' : '') +
             '<div class="note-footer">' +
               '<select class="inline-status-select" data-note-action-select="' + safeId + '" aria-label="Change follow-up action">' +
@@ -3536,9 +3639,10 @@
                 '<option value="Last Time Slot"' + (n.action === 'Last Time Slot' ? ' selected' : '') + '>Last Time Slot</option>' +
               '</select>' +
               '<div class="note-quick-actions">' +
+                '<button type="button" class="btn-mini btn-mini-checkin" data-checkin-note="' + safeId + '">&#9989; Check In</button>' +
                 (!n.converted ? '<button type="button" class="btn-mini btn-mini-call" data-convert-note="' + safeId + '">Mark Converted</button>' : '') +
                 (cleanTel ? '<a class="btn-mini btn-mini-call" href="tel:' + escapeHtml(cleanTel) + '">Call</a>' : '') +
-                (n.businessName ? '<a class="btn-mini btn-mini-map" href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(n.businessName) + '" target="_blank" rel="noopener noreferrer">&#128205; Map</a>' : '') +
+                ((n.businessName || (n.lat != null && n.lng != null)) ? '<a class="btn-mini btn-mini-map" href="' + escapeHtml(buildLeadMapUrl(n)) + '" target="_blank" rel="noopener noreferrer">' + (n.lat != null && n.lng != null ? '&#128205; GPS Map' : '&#128205; Map') + '</a>' : '') +
                 (n.phone ? '<button type="button" class="btn-mini" data-copy-phone="' + escapeHtml(n.phone) + '">Copy #</button>' : '') +
                 '<button type="button" class="btn-mini" data-edit-note="' + safeId + '">Edit</button>' +
                 '<button type="button" class="btn-mini btn-mini-danger" data-delete-note="' + safeId + '">Delete</button>' +
@@ -3558,6 +3662,7 @@
         document.getElementById('noteDate').value = todayDateString();
         document.getElementById('timeSlot').value = '';
         document.getElementById('extraNotes').value = '';
+        updateFormGpsUi('', '');
         document.getElementById('formHeadingText').textContent = 'Add Lead Note';
         document.getElementById('saveNoteBtn').textContent = 'Save Note';
         document.getElementById('cancelEditBtn').style.display = 'none';
@@ -3574,6 +3679,7 @@
         document.getElementById('noteDate').value = note.date || '';
         document.getElementById('timeSlot').value = note.timeSlot || '';
         document.getElementById('extraNotes').value = note.extraNotes || '';
+        updateFormGpsUi(note.lat != null ? note.lat : '', note.lng != null ? note.lng : '');
         document.getElementById('formHeadingText').textContent = 'Edit Lead Note';
         document.getElementById('saveNoteBtn').textContent = 'Update Note';
         document.getElementById('cancelEditBtn').style.display = 'inline-flex';
@@ -4728,7 +4834,14 @@
           renderNotes();
           return;
         }
-
+        const checkInBtn = e.target.closest('[data-checkin-note]');
+        if (checkInBtn) { recordLeadCheckIn(checkInBtn.getAttribute('data-checkin-note'), checkInBtn); return; }
+        const toggleLogBtn = e.target.closest('[data-toggle-checkins]');
+        if (toggleLogBtn) {
+          const logEl = document.getElementById('checkin-log-' + toggleLogBtn.getAttribute('data-toggle-checkins'));
+          if (logEl) logEl.classList.toggle('open');
+          return;
+        }
         const copyBtn = e.target.closest('[data-copy-phone]');
         if (copyBtn) {
           copyText(copyBtn.getAttribute('data-copy-phone'));
@@ -4790,6 +4903,10 @@
           return;
         }
         const editingId = document.getElementById('editingNoteId').value;
+        const rawLat = document.getElementById('noteLat') ? document.getElementById('noteLat').value : '';
+        const rawLng = document.getElementById('noteLng') ? document.getElementById('noteLng').value : '';
+        const parsedLat = rawLat !== '' && !isNaN(Number(rawLat)) ? Number(rawLat) : null;
+        const parsedLng = rawLng !== '' && !isNaN(Number(rawLng)) ? Number(rawLng) : null;
         const payload = {
           id: editingId || ('note_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
           businessName: businessName,
@@ -4799,6 +4916,9 @@
           date: document.getElementById('noteDate').value,
           timeSlot: document.getElementById('timeSlot').value.trim(),
           extraNotes: document.getElementById('extraNotes').value.trim(),
+          lat: parsedLat,
+          lng: parsedLng,
+          checkIns: [],
           updatedAt: new Date().toISOString()
         };
 
@@ -4807,6 +4927,7 @@
           if (idx !== -1) {
             payload.converted = Boolean(state.notes[idx].converted);
             payload.saleAmount = state.notes[idx].saleAmount || 0;
+            payload.checkIns = Array.isArray(state.notes[idx].checkIns) ? state.notes[idx].checkIns : [];
             state.notes[idx] = payload;
           }
           showToast('Lead note updated');
@@ -4877,10 +4998,13 @@
       });
 
       document.getElementById('exportCsvBtn').addEventListener('click', function () {
-        const headers = ['Business Name', 'Owner Name', 'Phone Number', 'Follow-up Action', 'Date', 'Time Slot', 'Additional Details', 'Updated At'];
+        const headers = ['Business Name', 'Owner Name', 'Phone Number', 'Follow-up Action', 'Date', 'Time Slot', 'Additional Details', 'GPS Coordinates', 'Visit Count', 'Last Check-In', 'Updated At'];
         const rows = [headers.map(csvCell).join(',')];
         for (let i = 0; i < state.notes.length; i++) {
           const n = state.notes[i];
+          const gpsStr = (n.lat != null && n.lng != null) ? (n.lat + ', ' + n.lng) : '';
+          const visits = Array.isArray(n.checkIns) ? n.checkIns : [];
+          const lastVisit = visits.length > 0 ? (visits[0].istLabel || formatIstDateTime(visits[0].at)) : '';
           rows.push([
             n.businessName,
             n.ownerName,
@@ -4889,7 +5013,10 @@
             n.date || '',
             n.timeSlot,
             n.extraNotes,
-            n.updatedAt
+                 gpsStr,
+            visits.length,
+            lastVisit,
+       n.updatedAt
           ].map(csvCell).join(','));
         }
         const stamp = new Date().toISOString().slice(0, 10);
@@ -5355,7 +5482,35 @@
             showToast('Enter a business name first');
             return;
           }
-          window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(bName), '_blank', 'noopener,noreferrer');
+          const latV = document.getElementById('noteLat') ? document.getElementById('noteLat').value : ''; const lngV = document.getElementById('noteLng') ? document.getElementById('noteLng').value : ''; const q = (latV && lngV) ? (latV + ',' + lngV) : bName; window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q), '_blank', 'noopener,noreferrer');
+        });
+      }
+      const pinGpsFormBtn = document.getElementById('pinGpsFormBtn');
+      if (pinGpsFormBtn) {
+        pinGpsFormBtn.addEventListener('click', function () {
+          pinGpsFormBtn.disabled = true;
+          const prev = pinGpsFormBtn.innerHTML;
+          pinGpsFormBtn.textContent = 'Locating...';
+          captureCurrentGps(
+            function (lat, lng) {
+              updateFormGpsUi(lat, lng);
+              pinGpsFormBtn.disabled = false;
+              pinGpsFormBtn.innerHTML = prev;
+              showToast('GPS location pinned!');
+            },
+            function (msg) {
+              pinGpsFormBtn.disabled = false;
+              pinGpsFormBtn.innerHTML = prev;
+              showToast(msg || 'Unable to capture GPS');
+            }
+          );
+        });
+      }
+      const clearGpsPinBtn = document.getElementById('clearGpsPinBtn');
+      if (clearGpsPinBtn) {
+        clearGpsPinBtn.addEventListener('click', function () {
+          updateFormGpsUi('', '');
+          showToast('GPS pin removed');
         });
       }
 
