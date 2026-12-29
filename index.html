@@ -1128,6 +1128,8 @@
     }
     .btn-mini-checkin { background: #ecfeff; border-color: #a5f3fc; color: #0e7490; }
     body.dark-mode .btn-mini-checkin { background: rgba(14, 116, 144, 0.22); border-color: rgba(103, 232, 249, 0.35); color: #67e8f9; }
+    .btn-mini-contact { background: #f5f3ff; border-color: #ddd6fe; color: #6d28d9; }
+    body.dark-mode .btn-mini-contact { background: rgba(109, 40, 217, 0.22); border-color: rgba(196, 181, 253, 0.35); color: #c4b5fd; }
     .gps-pin-status { display: none; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.76rem; color: #047857; background: var(--emerald-soft); border: 1px solid var(--emerald-border); border-radius: 8px; padding: 4px 8px; }
     body.dark-mode .gps-pin-status { color: #6ee7b7; }
     .gps-pin-clear { background: none; border: none; color: inherit; cursor: pointer; font-weight: 700; padding: 0 4px; margin-left: auto; }
@@ -3032,6 +3034,31 @@
           function () { finalize(null, null, 'time saved, no GPS'); }
         );
       }
+      function vcardEscape(str) {
+        return String(str || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
+      }
+
+      function saveLeadToContacts(noteId) {
+        const note = state.notes.find(function (n) { return n.id === noteId; });
+        if (!note) return;
+        const owner = (note.ownerName || '').trim();
+        const biz = (note.businessName || '').trim();
+        const phone = (note.phone || '').trim();
+        const fullName = owner || biz || 'MY TMC Lead';
+        const lines = ['BEGIN:VCARD', 'VERSION:3.0', 'FN:' + vcardEscape(fullName), 'N:;' + vcardEscape(fullName) + ';;;'];
+        if (biz) lines.push('ORG:' + vcardEscape(biz));
+        if (phone) lines.push('TEL;TYPE=CELL,VOICE:' + phone.replace(/[^\d+]/g, ''));
+        const noteParts = [];
+        if (note.action) noteParts.push('Action: ' + note.action);
+        if (note.extraNotes) noteParts.push(note.extraNotes);
+        if (note.lat != null && note.lng != null) noteParts.push('GPS: https://www.google.com/maps/search/?api=1&query=' + note.lat + ',' + note.lng);
+        if (noteParts.length > 0) lines.push('NOTE:' + vcardEscape(noteParts.join(' | ')));
+        lines.push('END:VCARD');
+        const vcf = lines.join('\r\n') + '\r\n';
+        const slug = (owner || biz || 'contact').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'contact';
+        triggerDownload(slug + '.vcf', vcf, 'text/vcard;charset=utf-8');
+        showToast('Contact card ready — tap to save to Contacts');
+      }
       function formatNoteDate(dateStr) {
         if (!dateStr) return '';
         const parts = String(dateStr).split('-');
@@ -3644,6 +3671,7 @@
                 (cleanTel ? '<a class="btn-mini btn-mini-call" href="tel:' + escapeHtml(cleanTel) + '">Call</a>' : '') +
                 ((n.businessName || (n.lat != null && n.lng != null)) ? '<a class="btn-mini btn-mini-map" href="' + escapeHtml(buildLeadMapUrl(n)) + '" target="_blank" rel="noopener noreferrer">' + (n.lat != null && n.lng != null ? '&#128205; GPS Map' : '&#128205; Map') + '</a>' : '') +
                 (n.phone ? '<button type="button" class="btn-mini" data-copy-phone="' + escapeHtml(n.phone) + '">Copy #</button>' : '') +
+                ((n.phone || n.ownerName || n.businessName) ? '<button type="button" class="btn-mini btn-mini-contact" data-save-contact="' + safeId + '">&#128100; Save Contact</button>' : '') +
               '<button type="button" class="btn-mini" data-edit-note="' + safeId + '">Edit</button>' +
                 '<button type="button" class="btn-mini btn-mini-danger" data-delete-note="' + safeId + '">Delete</button>' +
               '</div>' +
@@ -4845,6 +4873,12 @@
         const copyBtn = e.target.closest('[data-copy-phone]');
         if (copyBtn) {
           copyText(copyBtn.getAttribute('data-copy-phone'));
+          return;
+        }
+
+        const saveContactBtn = e.target.closest('[data-save-contact]');
+        if (saveContactBtn) {
+          saveLeadToContacts(saveContactBtn.getAttribute('data-save-contact'));
           return;
         }
 
