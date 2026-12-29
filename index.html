@@ -2921,10 +2921,10 @@
       }
 
       function todayDateString() {
-        const d = new Date();
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
+        const ist = new Date(Date.now() + 330 * 60000);
+        const y = ist.getUTCFullYear();
+        const m = String(ist.getUTCMonth() + 1).padStart(2, '0');
+        const day = String(ist.getUTCDate()).padStart(2, '0');
         return y + '-' + m + '-' + day;
       }
 
@@ -3302,11 +3302,42 @@
       }
 
       function selectTrackerDate(dateKey) {
-        bindActiveTrackerDate(dateKey || todayDateString());
+        const target = dateKey || todayDateString();
+        bindActiveTrackerDate(target);
+        financeDate = target;
+        reportDate = target;
+        const fdp = document.getElementById('financeDateInput');
+        if (fdp) fdp.value = target;
+        const rdp = document.getElementById('reportDateInput');
+        if (rdp) rdp.value = target;
         renderAllGrids();
         renderSummary();
         renderDateWiseBar();
+        renderTodayFinanceCard();
+        renderDailyReport();
       }
+
+      let lastKnownIstDate = todayDateString();
+      function checkIstMidnightReset() {
+        const nowIst = todayDateString();
+        if (nowIst !== lastKnownIstDate) {
+          const prevDay = lastKnownIstDate;
+          lastKnownIstDate = nowIst;
+          if (activeTrackerDate === prevDay) {
+            selectTrackerDate(nowIst);
+          } else {
+            renderDateWiseBar();
+          }
+          const nd = document.getElementById('noteDate');
+          if (nd && nd.value === prevDay) nd.value = nowIst;
+          showToast('New day started (IST) — ' + prevDay + ' saved');
+        }
+      }
+      setInterval(checkIstMidnightReset, 30000);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) checkIstMidnightReset();
+      });
+      window.addEventListener('focus', checkIstMidnightReset);
 
       function renderAllViews() {
         renderAllGrids();
