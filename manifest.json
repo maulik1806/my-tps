@@ -1,6 +1,6 @@
 {
-  "name": "MY TPS",
-  "short_name": "MY TPS",
+  "name": "MY TMC",
+  "short_name": "MY TMC",
   "description": "Offline Field Sales CRM, Tick Trackers, Lead Notes, Profit & Reports",
   "start_url": "./",
   "scope": "./",
