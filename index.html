@@ -332,14 +332,14 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    html, body {
+    html { margin: 0; padding: 0; touch-action: manipulation; -webkit-text-size-adjust: 100%; } body {
       margin: 0;
       padding: 0;
       background: var(--bg);
       color: var(--text);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       line-height: 1.45;
-      overflow-x: hidden;
+      overflow-x: clip;
     }
 
     body {
@@ -491,7 +491,7 @@
       justify-content: center;
       gap: 6px;
       white-space: nowrap;
-      transition: all 0.15s ease;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
     }
 
     .desktop-tab-btn.active {
@@ -712,7 +712,7 @@
       font-weight: 700;
       cursor: pointer;
       min-height: 36px;
-      transition: all 0.12s ease;
+      transition: background-color 0.1s ease, border-color 0.1s ease;
     }
 
     .btn-step:active {
@@ -776,7 +776,7 @@
       color: var(--text-subtle);
       cursor: pointer;
       user-select: none;
-      transition: all 0.12s ease;
+      transition: background-color 0.1s ease, border-color 0.1s ease;
       padding: 4px;
     }
 
@@ -982,7 +982,7 @@
       font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
     }
 
     .pill-btn.active {
@@ -1335,7 +1335,7 @@
       justify-content: center;
       cursor: pointer;
       flex-shrink: 0;
-      transition: all 0.15s ease;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
     }
 
     .btn-mic.listening {
@@ -1901,7 +1901,7 @@
         bottom: 84px;
       }
     }
-  </style>
+  button, a, select, input, .tick-box, .bottom-tab, .desktop-tab-btn, .pill-btn { touch-action: manipulation; } .app-header { will-change: transform; contain: layout style; } .bottom-nav { will-change: transform; contain: layout style paint; } .view-section, .card, .tick-grid { contain: layout style; } .note-card { contain: layout style; content-visibility: auto; contain-intrinsic-size: auto 170px; } </style>
 </head>
 <body class="mobile-preview">
   <header class="app-header">
@@ -4701,21 +4701,21 @@
       }
 
       // Tab Switching
-      const UI_STATE_KEY = 'my_tps_ui_state_v1'; function saveUiState() { try { const draftIds = ['businessName','ownerName','phoneNumber','actionType','noteDate','timeSlot','extraNotes','noteLat','noteLng']; const noteDraft = {}; draftIds.forEach(function (id) { const el = document.getElementById(id); if (el) noteDraft[id] = el.value; }); localStorage.setItem(UI_STATE_KEY, JSON.stringify({ activeTab: typeof activeTab !== 'undefined' ? activeTab : 'trackers', activeTrackerDate: typeof activeTrackerDate !== 'undefined' ? activeTrackerDate : '', financeDate: typeof financeDate !== 'undefined' ? financeDate : '', reportDate: typeof reportDate !== 'undefined' ? reportDate : '', reportScope: typeof reportScope !== 'undefined' ? reportScope : '', noteDraft: noteDraft })); } catch (_) {} } function restoreUiState() { try { const raw = localStorage.getItem(UI_STATE_KEY); if (!raw) return; const ui = JSON.parse(raw); if (!ui || typeof ui !== 'object') return; if (ui.activeTrackerDate && typeof activeTrackerDate !== 'undefined') activeTrackerDate = ui.activeTrackerDate; if (ui.financeDate && typeof financeDate !== 'undefined') financeDate = ui.financeDate; if (ui.reportDate && typeof reportDate !== 'undefined') reportDate = ui.reportDate; if (ui.reportScope && typeof reportScope !== 'undefined') reportScope = ui.reportScope; if (ui.noteDraft && typeof ui.noteDraft === 'object') { Object.keys(ui.noteDraft).forEach(function (id) { const el = document.getElementById(id); if (el && ui.noteDraft[id] !== undefined && ui.noteDraft[id] !== null) el.value = ui.noteDraft[id]; }); } if (ui.activeTab && ui.activeTab !== 'trackers') switchTab(ui.activeTab); } catch (_) {} } function switchTab(tabName) {
-        activeTab = tabName; saveUiState();
-        const sections = document.querySelectorAll('.view-section');
+      const UI_STATE_KEY = 'my_tps_ui_state_v1'; function saveUiState() { try { const draftIds = ['businessName','ownerName','phoneNumber','actionType','noteDate','timeSlot','extraNotes','noteLat','noteLng']; const noteDraft = {}; draftIds.forEach(function (id) { const el = document.getElementById(id); if (el) noteDraft[id] = el.value; }); localStorage.setItem(UI_STATE_KEY, JSON.stringify({ activeTab: typeof activeTab !== 'undefined' ? activeTab : 'trackers', activeTrackerDate: typeof activeTrackerDate !== 'undefined' ? activeTrackerDate : '', financeDate: typeof financeDate !== 'undefined' ? financeDate : '', reportDate: typeof reportDate !== 'undefined' ? reportDate : '', reportScope: typeof reportScope !== 'undefined' ? reportScope : '', noteDraft: noteDraft })); } catch (_) {} } function restoreUiState() { try { const raw = localStorage.getItem(UI_STATE_KEY); if (!raw) return; const ui = JSON.parse(raw); if (!ui || typeof ui !== 'object') return; if (ui.activeTrackerDate && typeof activeTrackerDate !== 'undefined') activeTrackerDate = ui.activeTrackerDate; if (ui.financeDate && typeof financeDate !== 'undefined') financeDate = ui.financeDate; if (ui.reportDate && typeof reportDate !== 'undefined') reportDate = ui.reportDate; if (ui.reportScope && typeof reportScope !== 'undefined') reportScope = ui.reportScope; if (ui.noteDraft && typeof ui.noteDraft === 'object') { Object.keys(ui.noteDraft).forEach(function (id) { const el = document.getElementById(id); if (el && ui.noteDraft[id] !== undefined && ui.noteDraft[id] !== null) el.value = ui.noteDraft[id]; }); } if (ui.activeTab && ui.activeTab !== 'trackers') switchTab(ui.activeTab); } catch (_) {} } let _uiStateTimer = null; function scheduleSaveUiState() { if (_uiStateTimer) return; _uiStateTimer = setTimeout(function () { _uiStateTimer = null; saveUiState(); }, 250); } let _cachedSections = null; let _cachedTabBtns = null; function switchTab(tabName) {
+        const changed = activeTab !== tabName; activeTab = tabName;
+        const sections = _cachedSections || (_cachedSections = document.querySelectorAll('.view-section'));
         for (let i = 0; i < sections.length; i++) {
           sections[i].classList.toggle('active', sections[i].id === 'view-' + tabName);
         }
-        const tabBtns = document.querySelectorAll('[data-tab]');
+        const tabBtns = _cachedTabBtns || (_cachedTabBtns = document.querySelectorAll('[data-tab]'));
         for (let i = 0; i < tabBtns.length; i++) {
           tabBtns[i].classList.toggle('active', tabBtns[i].getAttribute('data-tab') === tabName);
         }
-        if (tabName === 'reports') {
-          renderDailyReport();
+        if (changed && window.scrollY > 0) window.scrollTo(0, 0); scheduleSaveUiState(); if (tabName === 'reports') {
+          requestAnimationFrame(renderDailyReport);
         }
         if (tabName === 'finance') {
-        renderTodayFinanceCard();
+        requestAnimationFrame(renderTodayFinanceCard);
       }
       }
 
