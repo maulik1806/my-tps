@@ -1901,7 +1901,12 @@
         bottom: 84px;
       }
     }
-  button, a, select, input, .tick-box, .bottom-tab, .desktop-tab-btn, .pill-btn { touch-action: manipulation; } .app-header { will-change: transform; contain: layout style; } .bottom-nav { will-change: transform; contain: layout style paint; } .view-section, .card, .tick-grid { contain: layout style; } .note-card { contain: layout style; content-visibility: auto; contain-intrinsic-size: auto 170px; } </style>
+  button, a, select, input, .tick-box, .bottom-tab, .desktop-tab-btn, .pill-btn { touch-action: manipulation; } .app-header { will-change: transform; contain: layout style; } .bottom-nav { will-change: transform; contain: layout style paint; } .view-section, .card, .tick-grid { contain: layout style; } .note-card { contain: layout style; content-visibility: auto; contain-intrinsic-size: auto 170px; } 
+  @media (max-width: 640px) {
+    #mobilePreviewBtn { display: none !important; }
+    .input, .select, .textarea, .input-desc, .input-amt, .input-date-filter, .input-report-date { font-size: 16px; }
+  }
+</style>
 </head>
 <body class="mobile-preview">
   <header class="app-header">
@@ -3442,9 +3447,9 @@
         bindActiveTrackerDate(target);
         financeDate = target;
         reportDate = target;
-        const fdp = document.getElementById('financeDateInput');
+        const fdp = document.getElementById('financeDatePicker');
         if (fdp) fdp.value = target;
-        const rdp = document.getElementById('reportDateInput');
+        const rdp = document.getElementById('reportDatePicker');
         if (rdp) rdp.value = target;
         renderAllGrids();
         renderSummary();
@@ -4992,9 +4997,11 @@
         resetNoteForm();
       });
 
+      let _noteSearchTimer = null;
       document.getElementById('noteSearch').addEventListener('input', function (e) {
         searchQuery = e.target.value;
-        renderNotes();
+        clearTimeout(_noteSearchTimer);
+        _noteSearchTimer = setTimeout(function () { renderNotes(); }, 150);
       });
 
       document.getElementById('noteDateFilter').addEventListener('change', function (e) {
@@ -5234,6 +5241,21 @@
       document.getElementById('convertModal').addEventListener('click', function (e) {
         if (e.target === this) closeConvertModal();
       });
+      document.getElementById('accountModal').addEventListener('click', function (e) {
+        if (e.target === this && localStorage.getItem(ACCOUNT_KEY)) {
+          this.classList.remove('open');
+        }
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (document.getElementById('confirmModal').classList.contains('open')) {
+          closeModal();
+        } else if (document.getElementById('convertModal').classList.contains('open')) {
+          closeConvertModal();
+        } else if (document.getElementById('accountModal').classList.contains('open') && localStorage.getItem(ACCOUNT_KEY)) {
+          document.getElementById('accountModal').classList.remove('open');
+        }
+      });
       document.getElementById('convertLeadForm').addEventListener('submit', function (e) {
         e.preventDefault();
         const id = document.getElementById('convertLeadId').value;
@@ -5424,7 +5446,7 @@
       if (dwLeadsTile) {
         dwLeadsTile.addEventListener('click', function () {
           dateFilter = activeTrackerDate;
-          const ndf = document.getElementById('notesDateFilter');
+          const ndf = document.getElementById('noteDateFilter');
           if (ndf) ndf.value = activeTrackerDate;
           switchTab('notes');
           renderNotes();
@@ -5434,7 +5456,7 @@
       if (dwSalesTile) {
         dwSalesTile.addEventListener('click', function () {
           financeDate = activeTrackerDate;
-          const fdp = document.getElementById('financeDateInput');
+          const fdp = document.getElementById('financeDatePicker');
           if (fdp) fdp.value = activeTrackerDate;
           switchTab('finance');
           renderTodayFinanceCard();
@@ -5444,7 +5466,7 @@
       if (dwProfitTile) {
         dwProfitTile.addEventListener('click', function () {
           financeDate = activeTrackerDate;
-          const fdp = document.getElementById('financeDateInput');
+          const fdp = document.getElementById('financeDatePicker');
           if (fdp) fdp.value = activeTrackerDate;
           switchTab('finance');
           renderTodayFinanceCard();
@@ -5455,7 +5477,7 @@
         dwNetTile.addEventListener('click', function () {
           reportDate = activeTrackerDate;
           reportScope = 'day';
-          const rdp = document.getElementById('reportDateInput');
+          const rdp = document.getElementById('reportDatePicker');
           if (rdp) rdp.value = activeTrackerDate;
           switchTab('reports');
           renderDailyReport();
@@ -5516,8 +5538,16 @@
       }
 
       window.addEventListener('online', function () {
-        if (cloudCfg.url) cloudPull(false, true);
+        if (cloudCfg.url) {
+          if (cloudPushTimer) {
+            clearTimeout(cloudPushTimer);
+            cloudPush(true);
+          } else {
+            cloudPull(false, true);
+          }
+        }
       });
+      window.addEventListener('offline', function () { if (cloudCfg.url) updateCloudUi('offline'); });
 
       const searchMapFormBtn = document.getElementById('searchMapFormBtn');
       if (searchMapFormBtn) {
